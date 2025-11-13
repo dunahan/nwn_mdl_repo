@@ -1,0 +1,3635 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.0 Transitional//EN">
+<!-- saved from url=(0088)file:///C:/Users/Owner/Desktop/Sinfar/Totlaks/NWN%20Binary%20Model%20Files%20Basics.html -->
+<html><head><meta http-equiv="Content-Type" content="text/html; charset=ISO-8859-1"></head><body><h3 class="western">NWN Binary Model Files Basics</h3>
+<p>The binary format of the model files contains 3 main sections, the
+header, the model data and the vertex or raw data.</p>
+<p>The header is a only twelve bytes long.&nbsp; It provides us with
+the offset and size of the raw data, and a 32 bit value of 0.&nbsp;
+The value of 0 is important since it can be used to tell the
+difference between an ASCII model file and a binary one.&nbsp; The
+chances of an ASCII model file starting with 4 bytes of 0 is
+somewhere between zero and none.</p>
+<center>
+	<table border="1" cellpadding="2" cellspacing="2">
+		<tbody><tr>
+			<th>
+				<p align="CENTER">Offset</p>
+			</th>
+			<th>
+				<p align="CENTER">Type</p>
+			</th>
+			<th>
+				<p align="CENTER">Description</p>
+			</th>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0000</p>
+			</td>
+			<td>
+				<p>UINT32</p>
+			</td>
+			<td>
+				<p>Value of 0 for binary models</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0004</p>
+			</td>
+			<td>
+				<p>UINT32</p>
+			</td>
+			<td>
+				<p>Offset to the raw data/Size of the model data</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0008</p>
+			</td>
+			<td>
+				<p>UINT32</p>
+			</td>
+			<td>
+				<p>Size of the raw data</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x000C</p>
+			</td>
+			<td colspan="2">
+				<p>Total length of the structure</p>
+			</td>
+		</tr>
+	</tbody></table>
+</center>
+<p>The model data follows the header in the file.&nbsp; Immediately
+following the model data is the raw data.&nbsp; Thus, the second
+value in the header can be either the model size or the offset from
+the start of the model data to the raw data.&nbsp; Either
+interpretation works since they are the exact same value.</p>
+<h3 class="western">Arrays and Pointers in a Model File</h3>
+<p>The structure of the model is reasonably complex.&nbsp; Not only
+does it contain structures of data, but those structures reference
+other structures.&nbsp; This is accomplished using arrays and
+pointers.&nbsp;&nbsp;</p>
+<p>There are two types of pointers inside of a model file, model data
+pointer and raw data pointer.&nbsp; Each of these pointers are stored
+as a 32 bit value.&nbsp; In the case of model data pointers, the
+pointer will contain an offset from the start of the model data to
+the data in question.&nbsp; A value of zero represents a "NULL"
+pointer or a pointer that doesn't reference anything.&nbsp; For raw
+data pointers, the pointer will contain an offset from the start of
+the raw data to the data in question.&nbsp; A value of 0xFFFFFFFF
+(unsigned) or -1 (signed) represents a "NULL" pointer or a
+pointer that doesn't reference anything.&nbsp; The reason the raw
+data uses a value of -1 is that an offset of zero is a valid pointer
+into the raw data.&nbsp; Excluding one special case, this isn't true
+for model data pointers.&nbsp; (Only one element in a binary model
+file points to the data at offset zero in the model data.&nbsp;
+However, this value is transient and isn't actually stored in the
+model file.)</p>
+<p>Some of you might be wondering why I am referring to these offsets
+as pointers.&nbsp; After all, in the binary model format, they are
+always offsets and never actually a real pointer.&nbsp; That is very
+true for the disk image of a model.&nbsp; However, on 32 bit address
+processors (or processors such as the Alpha that can run in 32 bit
+address mode with sign extend), after the model is loaded from disk,
+all the offsets can be converted to pointers.&nbsp; This improves
+greatly the run time performance.</p>
+<p>Arrays in models are a slightly more complicated beast.&nbsp; They
+consist of the following three elements.</p>
+<center>
+	<table border="1" cellpadding="2" cellspacing="2">
+		<tbody><tr>
+			<th>
+				<p align="CENTER">Offset</p>
+			</th>
+			<th>
+				<p align="CENTER">Type</p>
+			</th>
+			<th>
+				<p align="CENTER">Description</p>
+			</th>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0000</p>
+			</td>
+			<td>
+				<p>UINT32</p>
+			</td>
+			<td>
+				<p>Pointer/Offset to the first elements of the array</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0004</p>
+			</td>
+			<td>
+				<p>UINT32</p>
+			</td>
+			<td>
+				<p>Number of used entries in the array</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0008</p>
+			</td>
+			<td>
+				<p>UINT32</p>
+			</td>
+			<td>
+				<p>Number of allocated entries in the array</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x000C</p>
+			</td>
+			<td colspan="2">
+				<p>Total length of the structure</p>
+			</td>
+		</tr>
+	</tbody></table>
+</center>
+<p>For binary model files, the number of used entries and number of
+allocated entries will always be the same.&nbsp; During run time or
+complication time, these value will usually differ since these arrays
+by nature will grow as more elements are added.</p>
+<p>Arrays can contain most anything as long as the elements are all
+the same type.&nbsp; Examples of common arrays in model files would
+be arrays of vertices, faces, and even pointers.&nbsp; In the case of
+pointers, these arrays are commonly used to represent a model
+hierarchy.</p>
+<h3 class="western">Controllers</h3>
+<p>Each node (to be defined later), in a model can contain zero or
+more controllers.&nbsp; Controllers can be considered as attributes
+of a node.&nbsp; They defined certain aspects of the node.&nbsp; One
+of the most common controller is the <i>position</i> controller.&nbsp;
+This controller dictates the position of the node relative to the
+parent node.</p>
+<p>One of the first obvious questions about controllers is why isn't
+this information included as part of the standard node structures.&nbsp;
+There are two reasons for this.&nbsp; The first reason is that
+controllers are optional.&nbsp; In the case of an emitter node, there
+are around 50 different controllers that can be specified.&nbsp;
+Having to dedicate storage space to all of these controllers, used or
+not, would be a waste of space.&nbsp; The second and more important
+reason is that controllers can be animated.</p>
+<p>To animate a model, the model must change over time.&nbsp; The way
+to do this is with time keyed controllers.&nbsp; All animations take
+a given amount of time from start to finish.&nbsp; For example, the
+swing of a sword might take 1 second of total animation time.&nbsp;
+In order to draw the model properly, controllers have different that
+are time keyed.&nbsp; For example, normally, the position controller
+would be specified as follows.</p>
+<pre class="western" style="margin-left: 0.39in; margin-right: 0.39in; margin-bottom: 0.2in">position 0.2 1.0 0.124</pre><p>
+However, in the case of a time keyed position, it would be specified
+as follows.</p>
+<pre class="western" style="margin-left: 0.39in; margin-right: 0.39in">positionkey 3
+  0.0 0.2 1.0 0.124
+  0.4 0.4 1.0 0.510
+  0.8 0.6 1.0 0.516</pre><p>
+When specifying a time keyed controller, the first value is the start
+time for that value.&nbsp; Following the start time is the actual
+value.&nbsp; In this case, during animation time 0.0 through 0.4, the
+first position will be used.&nbsp; Between 0.4 and 0.8, the second
+position will be used.&nbsp; Between 0.8 and the animation time for
+the given animation, the 3rd value will be used.</p>
+<p>To provide smoother animations, the values will be interpolated.&nbsp;
+For example, given our previous data, if the current animation time
+was 0.2, then that would be half way between the first and second
+positions.&nbsp; Thus each position will contribute equally to the
+actual position used.&nbsp; If the animation time was earlier, then
+the first position would be given more weight.&nbsp; The opposite is
+true if the animation time was later.&nbsp; 
+</p>
+<p>To provide an even smoother animation, a second style of
+interpolation is available.&nbsp; It is know as "bezier"
+interpolation.&nbsp; Bezier interpolation is used when you specify
+"bezierkey" as the suffix to the controller name.&nbsp;
+(Note: At this time, I have not verified that any Bioware model uses
+bezier interpolation.&nbsp; I don't even know if the rendering engine
+supports this option.)</p>
+<p>Inside a binary model file, controllers are stored as two arrays
+in the model data.&nbsp; The first array is an array of a controller
+structure.&nbsp; The second array is a simple array of floating point
+numbers.&nbsp; The second array contains the actual controller data
+while the first tells us about all the controllers in the array.&nbsp;
+The controller structure is as follows.</p>
+<center>
+	<table border="1" cellpadding="2" cellspacing="2">
+		<tbody><tr>
+			<th>
+				<p align="CENTER">Offset</p>
+			</th>
+			<th>
+				<p align="CENTER">Type</p>
+			</th>
+			<th>
+				<p align="CENTER">Description</p>
+			</th>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0000</p>
+			</td>
+			<td>
+				<p>INT32</p>
+			</td>
+			<td>
+				<p>Type of controller</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0004</p>
+			</td>
+			<td>
+				<p>INT16</p>
+			</td>
+			<td>
+				<p>Number of rows of controller data</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0006</p>
+			</td>
+			<td>
+				<p>INT16</p>
+			</td>
+			<td>
+				<p>Index into the float array of the first time key</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0008</p>
+			</td>
+			<td>
+				<p>INT16</p>
+			</td>
+			<td>
+				<p>Index into the float array of the first controller data value</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x000A</p>
+			</td>
+			<td>
+				<p>INT8</p>
+			</td>
+			<td>
+				<p>Number of columns excluding the time key column</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x000B</p>
+			</td>
+			<td>
+				<p>INT8</p>
+			</td>
+			<td>
+				<p>Pad, not used</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x000C</p>
+			</td>
+			<td colspan="2">
+				<p>Total length of the structure</p>
+			</td>
+		</tr>
+	</tbody></table>
+</center>
+<p>There are a few important notes about the controller structure.&nbsp;
+The first thing of note is that for controllers that aren't time
+keyed, they are still stored as if they are time keyed but with a
+single row and a time key value of zero.&nbsp; Thus, it is impossible
+to tell the difference between a controller that isn't time keyed,
+and a time keyed controller with a single row and a time key value of
+zero.&nbsp; The second important note is that if the controller is
+actually bezier keyed, then the value of 0x10 is ORed in with the
+number of columns.&nbsp; This is how you can tell the difference
+between a normal keyed controller and a bezier keyed controller.&nbsp;
+Finally, all key values are stored continuously and all the data
+values are stored contiguously.&nbsp; Thus, if a keyed controller had
+3 rows with the time keys starting at floating point value 5, then
+the time keys for the other two rows would be value 6 and value 7.&nbsp;
+Also, it appears that for some models, the controller "detonate"
+when used as a key controller doesn't even list a time key.&nbsp;
+Thus, the number of columns listed is -1.</p>
+<p>Following is a list of all controllers:</p>
+<center>
+	<table border="1" cellpadding="2" cellspacing="2">
+		<tbody><tr>
+			<th>
+				<p align="CENTER">Name</p>
+			</th>
+			<th>
+				<p align="CENTER">Value</p>
+			</th>
+			<th>
+				<p align="CENTER">Used in nodes</p>
+			</th>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>Position</p>
+			</td>
+			<td>
+				<p>8</p>
+			</td>
+			<td>
+				<p>All</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>Orientation</p>
+			</td>
+			<td>
+				<p>20</p>
+			</td>
+			<td>
+				<p>All</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>Scale</p>
+			</td>
+			<td>
+				<p>36</p>
+			</td>
+			<td>
+				<p>All</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>Color</p>
+			</td>
+			<td>
+				<p>76</p>
+			</td>
+			<td>
+				<p>Light</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>Radius</p>
+			</td>
+			<td>
+				<p>88</p>
+			</td>
+			<td>
+				<p>Light</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>ShadowRadius</p>
+			</td>
+			<td>
+				<p>96</p>
+			</td>
+			<td>
+				<p>Light</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>VerticalDisplacement</p>
+			</td>
+			<td>
+				<p>100</p>
+			</td>
+			<td>
+				<p>Light</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>Multiplier</p>
+			</td>
+			<td>
+				<p>140</p>
+			</td>
+			<td>
+				<p>Light</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>AlphaEnd</p>
+			</td>
+			<td>
+				<p>80</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>AlphaStart</p>
+			</td>
+			<td>
+				<p>84</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>BirthRate</p>
+			</td>
+			<td>
+				<p>88</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>Bounce_Co</p>
+			</td>
+			<td>
+				<p>92</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>ColorEnd</p>
+			</td>
+			<td>
+				<p>96</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>ColorStart</p>
+			</td>
+			<td>
+				<p>108</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>CombineTime</p>
+			</td>
+			<td>
+				<p>120</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>Drag</p>
+			</td>
+			<td>
+				<p>124</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>FPS</p>
+			</td>
+			<td>
+				<p>128</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>FrameEnd</p>
+			</td>
+			<td>
+				<p>132</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>FrameStart</p>
+			</td>
+			<td>
+				<p>136</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>Grav</p>
+			</td>
+			<td>
+				<p>140</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>LifeExp</p>
+			</td>
+			<td>
+				<p>144</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>Mass</p>
+			</td>
+			<td>
+				<p>148</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>P2P_Bezier2</p>
+			</td>
+			<td>
+				<p>152</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>P2P_Bezier3</p>
+			</td>
+			<td>
+				<p>156</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>ParticleRot</p>
+			</td>
+			<td>
+				<p>160</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>RandVel&nbsp;</p>
+			</td>
+			<td>
+				<p>164</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>SizeStart</p>
+			</td>
+			<td>
+				<p>168</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>SizeEnd</p>
+			</td>
+			<td>
+				<p>172</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>SizeStart_Y</p>
+			</td>
+			<td>
+				<p>176</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>SizeEnd_Y</p>
+			</td>
+			<td>
+				<p>180</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>Spread</p>
+			</td>
+			<td>
+				<p>184</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>Threshold</p>
+			</td>
+			<td>
+				<p>188</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>Velocity</p>
+			</td>
+			<td>
+				<p>192</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>XSize</p>
+			</td>
+			<td>
+				<p>196</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>YSize</p>
+			</td>
+			<td>
+				<p>200</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>BlurLength</p>
+			</td>
+			<td>
+				<p>204</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>LightningDelay</p>
+			</td>
+			<td>
+				<p>208</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>LightningRadius</p>
+			</td>
+			<td>
+				<p>212</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>LightningScale</p>
+			</td>
+			<td>
+				<p>216</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>Detonate</p>
+			</td>
+			<td>
+				<p>228</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>AlphaMid</p>
+			</td>
+			<td>
+				<p>464</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>ColorMid</p>
+			</td>
+			<td>
+				<p>468</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>PercentStart</p>
+			</td>
+			<td>
+				<p>480</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>PercentMid</p>
+			</td>
+			<td>
+				<p>481</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>PercentEnd</p>
+			</td>
+			<td>
+				<p>482</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>SizeMid</p>
+			</td>
+			<td>
+				<p>484</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>SizeMid_Y</p>
+			</td>
+			<td>
+				<p>488</p>
+			</td>
+			<td>
+				<p>Emitter</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>SelfIllumColor</p>
+			</td>
+			<td>
+				<p>100</p>
+			</td>
+			<td>
+				<p>All Meshes</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>Alpha</p>
+			</td>
+			<td>
+				<p>128</p>
+			</td>
+			<td>
+				<p>All Meshes</p>
+			</td>
+		</tr>
+	</tbody></table>
+</center>
+<h3 class="western">Model Routines and the Node types</h3>
+<p>All nodes in a model begin with six values which have also been
+called "tokens".&nbsp; During the early process of decoding
+the binary models, many people including myself made the mistake that
+these tokens were used to identify the different types of nodes.&nbsp;
+As silly as it sounds, this was the best we could do at the time.&nbsp;
+These six tokens did uniquely identify each of the nodes.&nbsp;
+However, I and I would imagine most others knew there had to be a
+deeper meaning to these tokens.&nbsp; Nobody uses 6 4-byte values to
+uniquely identify a handful of different nodes.&nbsp; All of these
+tokens were values in the range of 0x00400000 and 0x00500000.&nbsp;
+There was no apparent bit mask to the values.&nbsp; However, the
+difference between the token values was interesting since it was
+usually either 0x10 or 0x20.&nbsp; Now, if someone was really had
+everything on the ball and had a reasonable knowledge of the Win32
+image loader, they would have realized something that eluded
+everyone, including myself for the longest time.&nbsp; These tokens
+were not tokens, they were routine addresses.&nbsp; You see, the
+Win32/NT image loader loads images at 0x0041000.&nbsp; Thus, the
+funny start to all the numbers.&nbsp;&nbsp;</p>
+<p>So, as of now, these "tokens" should be consider
+unreliable as a method of identifying model node types.&nbsp; What if
+Bioware releases new models using a new build of their model compiler
+and these routine addresses change.&nbsp; All the existing software
+that utilizes these "tokens" would fail.</p>
+<p>Luckily, the proper way to identify the node type has been
+located.&nbsp; Every node contains a 32 bit bit mask that identifies
+which structures make up the node.&nbsp; Following is a list of all
+the flags.</p>
+<center>
+	<table border="1" cellpadding="2" cellspacing="2">
+		<tbody><tr>
+			<th>
+				<p align="CENTER">Name</p>
+			</th>
+			<th>
+				<p align="CENTER">Value</p>
+			</th>
+		</tr>
+		<tr>
+			<td>
+				<p>HasHeader</p>
+			</td>
+			<td>
+				<p>0x00000001</p>
+			</td>
+		</tr>
+		<tr>
+			<td>
+				<p>HasLight 
+				</p>
+			</td>
+			<td>
+				<p>0x00000002</p>
+			</td>
+		</tr>
+		<tr>
+			<td>
+				<p>HasEmitter</p>
+			</td>
+			<td>
+				<p>0x00000004</p>
+			</td>
+		</tr>
+		<tr>
+			<td>
+				<p>HasReference</p>
+			</td>
+			<td>
+				<p>0x00000010</p>
+			</td>
+		</tr>
+		<tr>
+			<td>
+				<p>HasMesh</p>
+			</td>
+			<td>
+				<p>0x00000020</p>
+			</td>
+		</tr>
+		<tr>
+			<td>
+				<p>HasSkin</p>
+			</td>
+			<td>
+				<p>0x00000040</p>
+			</td>
+		</tr>
+		<tr>
+			<td>
+				<p>HasAnim</p>
+			</td>
+			<td>
+				<p>0x00000080</p>
+			</td>
+		</tr>
+		<tr>
+			<td>
+				<p>HasDangly</p>
+			</td>
+			<td>
+				<p>0x00000100</p>
+			</td>
+		</tr>
+		<tr>
+			<td>
+				<p>HasAABB</p>
+			</td>
+			<td>
+				<p>0x00000200</p>
+			</td>
+		</tr>
+	</tbody></table>
+</center>
+<p>Every node contains a node header.&nbsp; In the case of a dummy
+node, only a node header is required. All mesh nodes also contain a
+mesh structure.&nbsp; In the case of a trimesh node, only the node
+header and the mesh header is required.&nbsp; By looking at a
+combination of flags, not only do we know what structures make up the
+node, but we know what the node type is.</p>
+<center>
+	<table border="1" cellpadding="2" cellspacing="2">
+		<tbody><tr>
+			<th>
+				<p align="CENTER">Name</p>
+			</th>
+			<th>
+				<p align="CENTER">Value</p>
+			</th>
+		</tr>
+		<tr>
+			<td>
+				<p>Dummy</p>
+			</td>
+			<td>
+				<p>0x00000001</p>
+			</td>
+		</tr>
+		<tr>
+			<td>
+				<p>Light</p>
+			</td>
+			<td>
+				<p>0x00000003</p>
+			</td>
+		</tr>
+		<tr>
+			<td>
+				<p>Emitter</p>
+			</td>
+			<td>
+				<p>0x00000005</p>
+			</td>
+		</tr>
+		<tr>
+			<td>
+				<p>Reference</p>
+			</td>
+			<td>
+				<p>0x00000011</p>
+			</td>
+		</tr>
+		<tr>
+			<td>
+				<p>TriMesh</p>
+			</td>
+			<td>
+				<p>0x00000021</p>
+			</td>
+		</tr>
+		<tr>
+			<td>
+				<p>SkinMesh</p>
+			</td>
+			<td>
+				<p>0x00000061</p>
+			</td>
+		</tr>
+		<tr>
+			<td>
+				<p>AnimMesh</p>
+			</td>
+			<td>
+				<p>0x000000A1</p>
+			</td>
+		</tr>
+		<tr>
+			<td>
+				<p>DanglyMesh</p>
+			</td>
+			<td>
+				<p>0x00000121</p>
+			</td>
+		</tr>
+		<tr>
+			<td>
+				<p>AABBMesh</p>
+			</td>
+			<td>
+				<p>0x00000221</p>
+			</td>
+		</tr>
+	</tbody></table>
+</center>
+<p>As you can see, each of the different node types contains one or
+more flags.</p>
+<h3 class="western">Part Numbers</h3>
+<p>Part numbers are values assigned to nodes as the model compiler
+creates them.&nbsp; However, after the complete geometry has been
+compiled, these values are adjusted.</p>
+<p>If a model has a super model, then the geometry for the model is
+compared against the geometry for the super model.&nbsp; Any node
+that matches the name of a node in the super model will be given the
+part number assigned to the node in the super model.&nbsp; If a node
+in the model isn't found in the super model, then it receives a part
+number of -1.&nbsp; If a model doesn't have a super model, then the
+part numbers are left as is.</p>
+<p>After the geometry for an animation has been compiled, the same
+process is used to match the nodes in the animation with the nodes in
+the main model geometry.&nbsp; It is important to note that the
+animation geometry is compare against the model's geometry and not
+the model's super model geometry.</p>
+<h3 class="western">Layout of the Binary Model File</h3>
+<p>The basic layout of the binary model file is as follows:</p>
+<center>
+	<table border="1" cellpadding="2" cellspacing="2">
+		<tbody><tr>
+			<td colspan="2">
+				<p align="CENTER">File Header</p>
+			</td>
+		</tr>
+		<tr>
+			<td rowspan="16">
+				<p align="CENTER">Model<br>Data</p>
+			</td>
+			<td>
+				<p>Model Geometry Header</p>
+			</td>
+		</tr>
+		<tr>
+			<td>
+				<p>Node 1</p>
+			</td>
+		</tr>
+		<tr>
+			<td>
+				<p>Node 2</p>
+			</td>
+		</tr>
+		<tr>
+			<td>
+				<p>...</p>
+			</td>
+		</tr>
+		<tr>
+			<td>
+				<p>Node N</p>
+			</td>
+		</tr>
+		<tr>
+			<td>
+				<p>Animation Geometry Header 1</p>
+			</td>
+		</tr>
+		<tr>
+			<td>
+				<p>Node 1</p>
+			</td>
+		</tr>
+		<tr>
+			<td>
+				<p>Node 2</p>
+			</td>
+		</tr>
+		<tr>
+			<td>
+				<p>...</p>
+			</td>
+		</tr>
+		<tr>
+			<td>
+				<p>Node N</p>
+			</td>
+		</tr>
+		<tr>
+			<td>
+				<p>Animation Geometry Header 2</p>
+			</td>
+		</tr>
+		<tr>
+			<td>
+				<p>Node 1</p>
+			</td>
+		</tr>
+		<tr>
+			<td>
+				<p>Node 2</p>
+			</td>
+		</tr>
+		<tr>
+			<td>
+				<p>...</p>
+			</td>
+		</tr>
+		<tr>
+			<td>
+				<p>Node N</p>
+			</td>
+		</tr>
+		<tr>
+			<td>
+				<p>Animation Geometry Header N</p>
+			</td>
+		</tr>
+		<tr>
+			<td colspan="2">
+				<p align="CENTER">Raw Data</p>
+			</td>
+		</tr>
+	</tbody></table>
+</center>
+<p>Not all models contain animation headers.&nbsp; Also, in many
+models, there might be no raw data.&nbsp; It is also important to
+remember that this diagram is a simplification of the real model
+layout.&nbsp; For example, to fully defined a node, it might take 100
+bytes of data or 10,000 bytes of data.&nbsp; This information might
+be scattered in sections throughout the model data.</p>
+<h3 class="western">The Geometry Header</h3>
+<p>All models contain at least one geometry header.&nbsp; This header
+is part of the larger model geometry header.&nbsp; If the model
+contains animations, then there will be a geometry header in each of
+the animation geometry headers.&nbsp; 
+</p>
+<p>The format of the geometry header is as follows:</p>
+<center>
+	<table border="1" cellpadding="2" cellspacing="2">
+		<tbody><tr>
+			<th>
+				<p align="CENTER">Offset</p>
+			</th>
+			<th>
+				<p align="CENTER">Type</p>
+			</th>
+			<th>
+				<p align="CENTER">Description</p>
+			</th>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0000</p>
+			</td>
+			<td>
+				<p>Function Pointer</p>
+			</td>
+			<td>
+				<p>Pointer to a function</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0004</p>
+			</td>
+			<td>
+				<p>Function Pointer</p>
+			</td>
+			<td>
+				<p>Pointer to the function to parse a ASCII model line</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0008</p>
+			</td>
+			<td>
+				<p>CHAR [64]</p>
+			</td>
+			<td>
+				<p>Geometry Name (model or animation name)</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0048</p>
+			</td>
+			<td>
+				<p>Node Header Pointer</p>
+			</td>
+			<td>
+				<p>Pointer/Offset to the root node of the geometry</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x004C</p>
+			</td>
+			<td>
+				<p>UINT32</p>
+			</td>
+			<td>
+				<p>Number of nodes in the geometry.&nbsp; In the case of the
+				model geometry, if the model has a super mode defined, then this
+				value also includes the number of nodes in the super model plus
+				one.</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0050</p>
+			</td>
+			<td>
+				<p>Pointer Array</p>
+			</td>
+			<td>
+				<p>Array of unknown data (probably runtime only)</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x005C</p>
+			</td>
+			<td>
+				<p>Pointer Array</p>
+			</td>
+			<td>
+				<p>Array of unknown data (probably runtime only)</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0068</p>
+			</td>
+			<td>
+				<p>UINT32</p>
+			</td>
+			<td>
+				<p>Reference count, initialized to 0.&nbsp; When another model
+				references this model, then this value is incremented.&nbsp; When
+				the referencing model dereferences this model the count is
+				decremented.&nbsp; When this count goes to zero, the model can be
+				deleted since it is no longer needed.</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x006C</p>
+			</td>
+			<td>
+				<p>UINT8</p>
+			</td>
+			<td>
+				<p>Geometry Type<br>0x01 = Basic geometry header (not in
+				models)<br>0x02 = Model geometry header<br>0x05 = Animation
+				geometry header<br>0x80 = If bit is set, then model is a compiled
+				binary model loaded from disk and converted to absolute
+				addresses.</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x006D</p>
+			</td>
+			<td>
+				<p>UINT8 [3]</p>
+			</td>
+			<td>
+				<p>Padding</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0070</p>
+			</td>
+			<td colspan="2">
+				<p>Total length of the structure</p>
+			</td>
+		</tr>
+	</tbody></table>
+</center>
+<p>As noted, the two arrays at 0x50 and 0x5C, and the data at 0x68 is
+unknown at this time.&nbsp;&nbsp;</p>
+<h3 class="western">The Model Header</h3>
+<p>There is only one model header per model file.&nbsp; This header
+always starts at offset 0 in the model data section or offset 12 from
+the start of the file.</p>
+<center>
+	<table border="1" cellpadding="2" cellspacing="2">
+		<tbody><tr>
+			<th>
+				<p align="CENTER">Offset</p>
+			</th>
+			<th>
+				<p align="CENTER">Type</p>
+			</th>
+			<th>
+				<p align="CENTER">Description</p>
+			</th>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0000</p>
+			</td>
+			<td>
+				<p>Geometry Header</p>
+			</td>
+			<td>
+				<p>Geometry Header</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0070</p>
+			</td>
+			<td>
+				<p>UINT8</p>
+			</td>
+			<td>
+				<p>Unknown value initialized to 0</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0071</p>
+			</td>
+			<td>
+				<p>UINT8</p>
+			</td>
+			<td>
+				<p>Unknown value initialized to 1</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0072</p>
+			</td>
+			<td>
+				<p>UINT8</p>
+			</td>
+			<td>
+				<p>Model classification:<br>0x01 = Effect<br>0x02 = Tile<br>0x04
+				= Character<br>0x08 = Door</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0073</p>
+			</td>
+			<td>
+				<p>UINT8</p>
+			</td>
+			<td>
+				<p>If non-zero, model should be fogged</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0074</p>
+			</td>
+			<td>
+				<p>UINT32</p>
+			</td>
+			<td>
+				<p>Unknown value initialized to 0</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0078</p>
+			</td>
+			<td>
+				<p>Animation Header Pointer Array</p>
+			</td>
+			<td>
+				<p>Array of pointers to all the animation geometries</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0084</p>
+			</td>
+			<td>
+				<p>Pointer to parent model</p>
+			</td>
+			<td>
+				<p>Pointer to the parent model, always 0</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0088</p>
+			</td>
+			<td>
+				<p>FLOAT [3]</p>
+			</td>
+			<td>
+				<p>Bounding box min for the model, defaults to (-5, -5, -1)</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0094</p>
+			</td>
+			<td>
+				<p>FLOAT [3]</p>
+			</td>
+			<td>
+				<p>Bounding box max for the model., defaults to (5, 5, 10)</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x00A0</p>
+			</td>
+			<td>
+				<p>FLOAT</p>
+			</td>
+			<td>
+				<p>Radius of the model, defaults to 7.0</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x00A4</p>
+			</td>
+			<td>
+				<p>FLOAT</p>
+			</td>
+			<td>
+				<p>Animation scale, defaults to 1.0</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x00A8</p>
+			</td>
+			<td>
+				<p>CHAR [64]</p>
+			</td>
+			<td>
+				<p>Super model name, defaults to ""</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x00E8</p>
+			</td>
+			<td colspan="2">
+				<p>Total length of the structure</p>
+			</td>
+		</tr>
+	</tbody></table>
+</center>
+<h3 class="western">The Animation Header</h3>
+<p>There are zero or more animation headers per model, one header for
+each animation.&nbsp; All animations contain their own geometry
+information.&nbsp; However, this usually consists of dummy nodes
+containing controller information.</p>
+<center>
+	<table border="1" cellpadding="2" cellspacing="2">
+		<tbody><tr>
+			<th>
+				<p align="CENTER">Offset</p>
+			</th>
+			<th>
+				<p align="CENTER">Type</p>
+			</th>
+			<th>
+				<p align="CENTER">Description</p>
+			</th>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0000</p>
+			</td>
+			<td>
+				<p>Geometry Header</p>
+			</td>
+			<td>
+				<p>Geometry Header</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0070</p>
+			</td>
+			<td>
+				<p>FLOAT</p>
+			</td>
+			<td>
+				<p>Animation length, defaults to 1.0</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0074</p>
+			</td>
+			<td>
+				<p>FLOAT</p>
+			</td>
+			<td>
+				<p>Trans time, defaults to 0.25</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0078</p>
+			</td>
+			<td>
+				<p>CHAR [64]</p>
+			</td>
+			<td>
+				<p>Animation root, defaults to ""</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x00B8</p>
+			</td>
+			<td>
+				<p>Animation Event Array</p>
+			</td>
+			<td>
+				<p>Array of all the events associated with this animation</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x00C4</p>
+			</td>
+			<td colspan="2">
+				<p>Total length of the structure</p>
+			</td>
+		</tr>
+	</tbody></table>
+</center>
+<p>Each animation can have zero or more events.&nbsp; Unlike other
+arrays that contain pointers to the structures, the animation event
+array is an array of the actual structure.&nbsp; The structure is as
+follows:</p>
+<center>
+	<table border="1" cellpadding="2" cellspacing="2">
+		<tbody><tr>
+			<th>
+				<p align="CENTER">Offset</p>
+			</th>
+			<th>
+				<p align="CENTER">Type</p>
+			</th>
+			<th>
+				<p align="CENTER">Description</p>
+			</th>
+		</tr>
+		<tr>
+			<td>
+				<p>0x0000</p>
+			</td>
+			<td>
+				<p>FLOAT</p>
+			</td>
+			<td>
+				<p>After</p>
+			</td>
+		</tr>
+		<tr>
+			<td>
+				<p>0x0004</p>
+			</td>
+			<td>
+				<p>CHAR [32]</p>
+			</td>
+			<td>
+				<p>Event name</p>
+			</td>
+		</tr>
+		<tr>
+			<td>
+				<p>0x0024</p>
+			</td>
+			<td colspan="2">
+				<p>Total length of the structure</p>
+			</td>
+		</tr>
+	</tbody></table>
+</center>
+<h3 class="western">Nodes</h3>
+<p>Currently, there are nine different nodes types that make up a
+model's geometry.&nbsp; These nodes specify such elements as
+lighting, animated graphics emitters, and different types of meshes.&nbsp;
+Each node type share a common header that supplies us with enough
+information to tell what type of node it is and information about
+controllers and children.</p>
+<center>
+	<table border="1" cellpadding="2" cellspacing="2">
+		<tbody><tr>
+			<th>
+				<p align="CENTER">Offset</p>
+			</th>
+			<th>
+				<p align="CENTER">Type</p>
+			</th>
+			<th>
+				<p align="CENTER">Description</p>
+			</th>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0000</p>
+			</td>
+			<td>
+				<p>Function Pointer</p>
+			</td>
+			<td>
+				<p>Unknown function</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0004</p>
+			</td>
+			<td>
+				<p>Function Pointer</p>
+			</td>
+			<td>
+				<p>Function to parse a line of an ASCII model file</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0008</p>
+			</td>
+			<td>
+				<p>Function Pointer</p>
+			</td>
+			<td>
+				<p>Function to perform post node processing</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x000C</p>
+			</td>
+			<td>
+				<p>Function Pointer</p>
+			</td>
+			<td>
+				<p>Unknown function</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0010</p>
+			</td>
+			<td>
+				<p>Function Pointer</p>
+			</td>
+			<td>
+				<p>Unknown function</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0014</p>
+			</td>
+			<td>
+				<p>Function Pointer</p>
+			</td>
+			<td>
+				<p>Unknown function</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0018</p>
+			</td>
+			<td>
+				<p>UINT32</p>
+			</td>
+			<td>
+				<p>Inherit color flag</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x001C</p>
+			</td>
+			<td>
+				<p>UINT32</p>
+			</td>
+			<td>
+				<p>Part number/Node number</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0020</p>
+			</td>
+			<td>
+				<p>CHAR [32]</p>
+			</td>
+			<td>
+				<p>Node name</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0040</p>
+			</td>
+			<td>
+				<p>Geometry Pointer</p>
+			</td>
+			<td>
+				<p>Pointer to the parent geometry, always zero</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0044</p>
+			</td>
+			<td>
+				<p>Parent Node Pointer</p>
+			</td>
+			<td>
+				<p>Pointer to the parent node, always zero</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0048</p>
+			</td>
+			<td>
+				<p>Node Header Pointer Array</p>
+			</td>
+			<td>
+				<p>Array of pointer to the children nodes</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0054</p>
+			</td>
+			<td>
+				<p>Controller Key Array</p>
+			</td>
+			<td>
+				<p>Array of controller key structures</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0060</p>
+			</td>
+			<td>
+				<p>FLOAT Array</p>
+			</td>
+			<td>
+				<p>Array of controller data values</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x006C</p>
+			</td>
+			<td>
+				<p>UINT32</p>
+			</td>
+			<td>
+				<p>Node flags/type</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0070</p>
+			</td>
+			<td colspan="2">
+				<p>Total length of the structure</p>
+			</td>
+		</tr>
+	</tbody></table>
+</center>
+<h3 class="western">Mesh Nodes</h3>
+<p>All nodes that contain mesh information share a common header.&nbsp;
+The header is as follows:</p>
+<center>
+	<table border="1" cellpadding="2" cellspacing="2">
+		<tbody><tr>
+			<th>
+				<p align="CENTER">Offset</p>
+			</th>
+			<th>
+				<p align="CENTER">Type</p>
+			</th>
+			<th>
+				<p align="CENTER">Description</p>
+			</th>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0000</p>
+			</td>
+			<td>
+				<p>Node Header</p>
+			</td>
+			<td>
+				<p>Common node header</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0070</p>
+			</td>
+			<td>
+				<p>Function Pointer</p>
+			</td>
+			<td>
+				<p>Function to prepare the mesh information</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0074</p>
+			</td>
+			<td>
+				<p>Function Pointer</p>
+			</td>
+			<td>
+				<p>Function to cleanup after mesh has been built</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0078</p>
+			</td>
+			<td>
+				<p>Face Array</p>
+			</td>
+			<td>
+				<p>Array of face structures</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0084</p>
+			</td>
+			<td>
+				<p>FLOAT [3]</p>
+			</td>
+			<td>
+				<p>Bounding box min, defaults to (0, 0, 0), computed</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0090</p>
+			</td>
+			<td>
+				<p>FLOAT [3]</p>
+			</td>
+			<td>
+				<p>Bounding box max, defaults to (0, 0, 0), computed</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x009C</p>
+			</td>
+			<td>
+				<p>FLOAT</p>
+			</td>
+			<td>
+				<p>Mesh radius, defaults to 0, computed</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x00A0</p>
+			</td>
+			<td>
+				<p>FLOAT [3]</p>
+			</td>
+			<td>
+				<p>Average of all points in the mesh, defaults to (0, 0, 0),
+				computed</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x00AC</p>
+			</td>
+			<td>
+				<p>FLOAT [3]</p>
+			</td>
+			<td>
+				<p>Diffuse color, defaults to (0.8, 0.8, 0.8)</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x00B8</p>
+			</td>
+			<td>
+				<p>FLOAT [3]</p>
+			</td>
+			<td>
+				<p>Ambient color, defaults to (0.2, 0.2, 0.2)</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x00C4</p>
+			</td>
+			<td>
+				<p>FLOAT [3]</p>
+			</td>
+			<td>
+				<p>Specular color, defaults to (0, 0, 0)</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x00D0</p>
+			</td>
+			<td>
+				<p>FLOAT</p>
+			</td>
+			<td>
+				<p>Shininess, defaults to 1</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x00D4</p>
+			</td>
+			<td>
+				<p>UINT32</p>
+			</td>
+			<td>
+				<p>Shadow flag, defaults to 1</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x00D8</p>
+			</td>
+			<td>
+				<p>UINT32</p>
+			</td>
+			<td>
+				<p>Beaming flag, defaults to 0</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x00DC</p>
+			</td>
+			<td>
+				<p>UINT32</p>
+			</td>
+			<td>
+				<p>Render flag, defaults to 1 excluding AABB mesh where it
+				defaults to 0</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x00E0</p>
+			</td>
+			<td>
+				<p>UINT32</p>
+			</td>
+			<td>
+				<p>Transparency hint, defaults to 0 excluding AABB mesh where it
+				defaults to 1</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x00E4</p>
+			</td>
+			<td>
+				<p>UINT32</p>
+			</td>
+			<td>
+				<p>Unknown value, defaults to 0.&nbsp; Known values probably 0,
+				1, 2, and 4.</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x00E8</p>
+			</td>
+			<td>
+				<p>CHAR [64]</p>
+			</td>
+			<td>
+				<p>Texture0/Bitmap</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0128</p>
+			</td>
+			<td>
+				<p>CHAR [64]</p>
+			</td>
+			<td>
+				<p>Texture1</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0168</p>
+			</td>
+			<td>
+				<p>CHAR [64]</p>
+			</td>
+			<td>
+				<p>Texture2</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x01A8</p>
+			</td>
+			<td>
+				<p>CHAR [64]</p>
+			</td>
+			<td>
+				<p>Texture3</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x01E8</p>
+			</td>
+			<td>
+				<p>UINT32</p>
+			</td>
+			<td>
+				<p>Tile fade, defaults to 0</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x01EC</p>
+			</td>
+			<td>
+				<p>UINT32 Pointer Array</p>
+			</td>
+			<td>
+				<p>Vertex Indices, compile only, not stored in binary</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x01F8</p>
+			</td>
+			<td>
+				<p>UINT32 Array</p>
+			</td>
+			<td>
+				<p>Left over faces, compile only, not stored in binary??</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0204</p>
+			</td>
+			<td>
+				<p>UINT32 Array</p>
+			</td>
+			<td>
+				<p>Vertex Indices count array</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0210</p>
+			</td>
+			<td>
+				<p>Raw UINT16 Pointer Array</p>
+			</td>
+			<td>
+				<p>Vertex Indices offset array (The pointers exist in the model
+				data, however, the list of UINT16 that they point to exist in the
+				raw data.</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x021C</p>
+			</td>
+			<td>
+				<p>Raw Data Pointer</p>
+			</td>
+			<td>
+				<p>Unknown, probably used with triangle strips, initialized to -1</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0220</p>
+			</td>
+			<td>
+				<p>UINT32</p>
+			</td>
+			<td>
+				<p>Unknown, probably used with triangle strips, initialized to 0</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0224</p>
+			</td>
+			<td>
+				<p>UINT8</p>
+			</td>
+			<td>
+				<p>Triangle mode<br>0x03 = Triangle<br>0x04 = Triangle Strips</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0225</p>
+			</td>
+			<td>
+				<p>UINT8 [3]</p>
+			</td>
+			<td>
+				<p>Padding</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0228</p>
+			</td>
+			<td>
+				<p>Pointer</p>
+			</td>
+			<td>
+				<p>Pointer to a compile only structure, always zero</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x022C</p>
+			</td>
+			<td>
+				<p>Raw FLOAT [3] Pointer</p>
+			</td>
+			<td>
+				<p>Pointer to the vertex data, stored in the raw data region, -1
+				if not present</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0230</p>
+			</td>
+			<td>
+				<p>UINT16</p>
+			</td>
+			<td>
+				<p>Vertex count</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0232</p>
+			</td>
+			<td>
+				<p>UINT16</p>
+			</td>
+			<td>
+				<p>Texture count, usually 1</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0234</p>
+			</td>
+			<td>
+				<p>Raw FLOAT [2] Pointer</p>
+			</td>
+			<td>
+				<p>Pointer to the texture 0 vertex data, stored in the raw data
+				region, -1 if not present</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0238</p>
+			</td>
+			<td>
+				<p>Raw FLOAT [2] Pointer</p>
+			</td>
+			<td>
+				<p>Pointer to the texture 1 vertex data, stored in the raw data
+				region, -1 if not present 
+				</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x023C</p>
+			</td>
+			<td>
+				<p>Raw FLOAT [2] Pointer</p>
+			</td>
+			<td>
+				<p>Pointer to the texture 2 vertex data, stored in the raw data
+				region, -1 if not present</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0240</p>
+			</td>
+			<td>
+				<p>Raw FLOAT [2] Pointer</p>
+			</td>
+			<td>
+				<p>Pointer to the texture 3 vertex data, stored in the raw data
+				region, -1 if not present</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0244</p>
+			</td>
+			<td>
+				<p>Raw FLOAT [3] Pointer</p>
+			</td>
+			<td>
+				<p>Pointer to the vertex normals, stored in the raw data region,
+				-1 if not present</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0248</p>
+			</td>
+			<td>
+				<p>Raw UINT32 Pointer</p>
+			</td>
+			<td>
+				<p>Pointer to the vertex RGBA colors, stored in the raw data
+				region, -1 is not present</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x024C</p>
+			</td>
+			<td>
+				<p>Raw FLOAT [3] Pointer</p>
+			</td>
+			<td>
+				<p>Pointer to texture animation data, stored in the raw data
+				region, -1 if not present</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0250</p>
+			</td>
+			<td>
+				<p>Raw FLOAT [3] Pointer</p>
+			</td>
+			<td>
+				<p>Pointer to texture animation data, stored in the raw data
+				region, -1 if not present</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0254</p>
+			</td>
+			<td>
+				<p>Raw FLOAT [3] Pointer</p>
+			</td>
+			<td>
+				<p>Pointer to texture animation data, stored in the raw data
+				region, -1 if not present</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0258</p>
+			</td>
+			<td>
+				<p>Raw FLOAT [3] Pointer</p>
+			</td>
+			<td>
+				<p>Pointer to texture animation data, stored in the raw data
+				region, -1 if not present</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x025C</p>
+			</td>
+			<td>
+				<p>Raw FLOAT [3] Pointer</p>
+			</td>
+			<td>
+				<p>Pointer to texture animation data, stored in the raw data
+				region, -1 if not present</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0260</p>
+			</td>
+			<td>
+				<p>Raw FLOAT? Pointer</p>
+			</td>
+			<td>
+				<p>Pointer to texture animation data, stored in the raw data
+				region, -1 if not present</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0264</p>
+			</td>
+			<td>
+				<p>UINT8</p>
+			</td>
+			<td>
+				<p>Light mapped flag, defaults to 0</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0265</p>
+			</td>
+			<td>
+				<p>UINT8</p>
+			</td>
+			<td>
+				<p>Rotate texture flag, defaults to 0</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0266</p>
+			</td>
+			<td>
+				<p>UINT16</p>
+			</td>
+			<td>
+				<p>Padding</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0268</p>
+			</td>
+			<td>
+				<p>FLOAT</p>
+			</td>
+			<td>
+				<p>Vertex normal sum divided by 2, initialized to 0</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x026C</p>
+			</td>
+			<td>
+				<p>UINT32/FLOAT</p>
+			</td>
+			<td>
+				<p>Unknown, initialized to 0</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0270</p>
+			</td>
+			<td colspan="2">
+				<p>Total length of structure</p>
+			</td>
+		</tr>
+	</tbody></table>
+</center>
+<p>The two arrays at 0x0210 and 0x0204 are interrelated. The array at
+0x0210 isn't an array of UINT16s, it is an array of pointers to lists
+of UINT16.&nbsp; The number of UINT16s in each of the lists is
+specified by the elements of the array at 0x0204.&nbsp; For the
+second entry in both 0x0210 and 0x0204, the array 0x0204 might tell
+us the there are 14 vertices in the list while the 0x0210 array gives
+us the pointer to the list.</p>
+<p>All the pointers 0x022C through 0x0248 point to lists of data.&nbsp;
+The number of elements in these list is specified by the UINT16 at
+0x0230 which is the vertex count.</p>
+<p>The face structure is as follows:</p>
+<center>
+	<table border="1" cellpadding="2" cellspacing="2">
+		<tbody><tr>
+			<th>
+				<p align="CENTER">Offset</p>
+			</th>
+			<th>
+				<p align="CENTER">Type</p>
+			</th>
+			<th>
+				<p align="CENTER">Description</p>
+			</th>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0000</p>
+			</td>
+			<td>
+				<p>FLOAT [3]</p>
+			</td>
+			<td>
+				<p>Plane normal</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x000C</p>
+			</td>
+			<td>
+				<p>FLOAT</p>
+			</td>
+			<td>
+				<p>Plane distance</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0010</p>
+			</td>
+			<td>
+				<p>INT32</p>
+			</td>
+			<td>
+				<p>Surface ID</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0014</p>
+			</td>
+			<td>
+				<p>INT16 [3]</p>
+			</td>
+			<td>
+				<p>Adjacent face number or -1</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x001A</p>
+			</td>
+			<td>
+				<p>INT16 [3]</p>
+			</td>
+			<td>
+				<p>Vertex indices</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0020</p>
+			</td>
+			<td colspan="2">
+				<p>Total length of structure</p>
+			</td>
+		</tr>
+	</tbody></table>
+</center>
+<h3 class="western">The Dummy Node&nbsp;</h3>
+<p>The dummy node is a default node in a geometry that only contains
+children nodes and controller information.&nbsp; It has no other data
+associated with it.</p>
+<center>
+	<table border="1" cellpadding="2" cellspacing="2">
+		<tbody><tr>
+			<th>
+				<p align="CENTER">Offset</p>
+			</th>
+			<th>
+				<p align="CENTER">Type</p>
+			</th>
+			<th>
+				<p align="CENTER">Description</p>
+			</th>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0000</p>
+			</td>
+			<td>
+				<p>Node Header</p>
+			</td>
+			<td>
+				<p>Common node header</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0070</p>
+			</td>
+			<td colspan="2">
+				<p>Total length of structure</p>
+			</td>
+		</tr>
+	</tbody></table>
+</center>
+<h3 class="western">The Light Node</h3>
+<p>The light node specifies light sources in the geometry of the
+model.</p>
+<center>
+	<table border="1" cellpadding="2" cellspacing="2">
+		<tbody><tr>
+			<th>
+				<p align="CENTER">Offset</p>
+			</th>
+			<th>
+				<p align="CENTER">Type</p>
+			</th>
+			<th>
+				<p align="CENTER">Description</p>
+			</th>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0000</p>
+			</td>
+			<td>
+				<p>Node Header</p>
+			</td>
+			<td>
+				<p>Common node header</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0070</p>
+			</td>
+			<td>
+				<p>FLOAT</p>
+			</td>
+			<td>
+				<p>Flare radius</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0074</p>
+			</td>
+			<td>
+				<p>UINT32 Array</p>
+			</td>
+			<td>
+				<p>Array of unknown information</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0080</p>
+			</td>
+			<td>
+				<p>FLOAT Array</p>
+			</td>
+			<td>
+				<p>Flare sizes</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x008C</p>
+			</td>
+			<td>
+				<p>FLOAT Array</p>
+			</td>
+			<td>
+				<p>Flare positions</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0098</p>
+			</td>
+			<td>
+				<p>FLOAT [3] Array</p>
+			</td>
+			<td>
+				<p>Flare color shifts</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x00A4</p>
+			</td>
+			<td>
+				<p>CHAR Pointer Array</p>
+			</td>
+			<td>
+				<p>Array of pointers to the flare texture names</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x00B0</p>
+			</td>
+			<td>
+				<p>UINT32</p>
+			</td>
+			<td>
+				<p>Light priority, defaults to 5</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x00B4</p>
+			</td>
+			<td>
+				<p>UINT32</p>
+			</td>
+			<td>
+				<p>Ambient only flag, defaults to 0</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x00B8</p>
+			</td>
+			<td>
+				<p>UINT32</p>
+			</td>
+			<td>
+				<p>Dynamic type, defaults to 1</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x00BC</p>
+			</td>
+			<td>
+				<p>UINT32</p>
+			</td>
+			<td>
+				<p>Affect dynamic flag, defaults to 1</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x00C0</p>
+			</td>
+			<td>
+				<p>UINT32</p>
+			</td>
+			<td>
+				<p>Shadow flag, defaults to 1</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x00C4</p>
+			</td>
+			<td>
+				<p>UINT32</p>
+			</td>
+			<td>
+				<p>Generate flare flag, defaults to 0</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x00C8</p>
+			</td>
+			<td>
+				<p>UINT32</p>
+			</td>
+			<td>
+				<p>Fading light flag, defaults to 1</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x00CC</p>
+			</td>
+			<td colspan="2">
+				<p>Total length of structure</p>
+			</td>
+		</tr>
+	</tbody></table>
+</center>
+<h3 class="western">The Emitter Node</h3>
+<p>The emitter node specifies dynamic graphical elements that are
+emitted from the model such as smoke or sparkles.</p>
+<center>
+	<table border="1" cellpadding="2" cellspacing="2">
+		<tbody><tr>
+			<th>
+				<p align="CENTER">Offset</p>
+			</th>
+			<th>
+				<p align="CENTER">Type</p>
+			</th>
+			<th>
+				<p align="CENTER">Description</p>
+			</th>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0000</p>
+			</td>
+			<td>
+				<p>Node Header</p>
+			</td>
+			<td>
+				<p>Common node header</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0070</p>
+			</td>
+			<td>
+				<p>FLOAT</p>
+			</td>
+			<td>
+				<p>Dead space</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0074</p>
+			</td>
+			<td>
+				<p>FLOAT</p>
+			</td>
+			<td>
+				<p>Blast radius, defaults to 0</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0078</p>
+			</td>
+			<td>
+				<p>FLOAT</p>
+			</td>
+			<td>
+				<p>Blast length, defaults to 0</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x007C</p>
+			</td>
+			<td>
+				<p>UINT32</p>
+			</td>
+			<td>
+				<p>X grid</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0080</p>
+			</td>
+			<td>
+				<p>UINT32</p>
+			</td>
+			<td>
+				<p>Y grid</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0084</p>
+			</td>
+			<td>
+				<p>UINT32</p>
+			</td>
+			<td>
+				<p>Space type, defaults to 0</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0088</p>
+			</td>
+			<td>
+				<p>CHAR [32]</p>
+			</td>
+			<td>
+				<p>Update</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x00A8</p>
+			</td>
+			<td>
+				<p>CHAR [32]</p>
+			</td>
+			<td>
+				<p>Render</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x00C8</p>
+			</td>
+			<td>
+				<p>CHAR [32]</p>
+			</td>
+			<td>
+				<p>Blend</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x00E8</p>
+			</td>
+			<td>
+				<p>CHAR [64]</p>
+			</td>
+			<td>
+				<p>Texture</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0128</p>
+			</td>
+			<td>
+				<p>CHAR [16]</p>
+			</td>
+			<td>
+				<p>Chunk name</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0138</p>
+			</td>
+			<td>
+				<p>UINT32</p>
+			</td>
+			<td>
+				<p>Two sided texture flag, defaults to 0</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x013C</p>
+			</td>
+			<td>
+				<p>UINT32</p>
+			</td>
+			<td>
+				<p>Loop flag, defaults to 0</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0140</p>
+			</td>
+			<td>
+				<p>UINT16</p>
+			</td>
+			<td>
+				<p>Render order, defaults to 0</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0142</p>
+			</td>
+			<td>
+				<p>UINT16</p>
+			</td>
+			<td>
+				<p>Padding</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0144</p>
+			</td>
+			<td>
+				<p>UINT32</p>
+			</td>
+			<td>
+				<p>Emitter flags<br>0x0001 = P2P<br>0x0002 = P2P Sel<br>0x0004 =
+				Affected by Wind<br>0x0008 = Is Tinted<br>0x0010 = Bounce<br>0x0020
+				= Random<br>0x0040 = Inherit<br>0x0080 = Inherit Vel<br>0x0100 =
+				Inherit Local<br>0x0200 = Splat<br>0x0400 = Inherit Part</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0148</p>
+			</td>
+			<td colspan="2">
+				<p>Total length of structure</p>
+			</td>
+		</tr>
+	</tbody></table>
+</center>
+<h3 class="western">The Reference Node</h3>
+<p>The reference node... TBD</p>
+<center>
+	<table border="1" cellpadding="2" cellspacing="2">
+		<tbody><tr>
+			<th>
+				<p align="CENTER">Offset</p>
+			</th>
+			<th>
+				<p align="CENTER">Type</p>
+			</th>
+			<th>
+				<p align="CENTER">Description</p>
+			</th>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0000</p>
+			</td>
+			<td>
+				<p>Node Header</p>
+			</td>
+			<td>
+				<p>Common node header</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0070</p>
+			</td>
+			<td>
+				<p>CHAR [64]</p>
+			</td>
+			<td>
+				<p>Ref model</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x00B0</p>
+			</td>
+			<td>
+				<p>UINT32</p>
+			</td>
+			<td>
+				<p>Reattachable flag</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x00B4</p>
+			</td>
+			<td colspan="2">
+				<p>Total Length of structure</p>
+			</td>
+		</tr>
+	</tbody></table>
+</center>
+<h3 class="western">The TriMesh Node</h3>
+<p>The trimesh node provides the basic drawing mesh used to render
+elements of the game.</p>
+<center>
+	<table border="1" cellpadding="2" cellspacing="2">
+		<tbody><tr>
+			<th>
+				<p align="CENTER">Offset</p>
+			</th>
+			<th>
+				<p align="CENTER">Type</p>
+			</th>
+			<th>
+				<p align="CENTER">Description</p>
+			</th>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0000</p>
+			</td>
+			<td>
+				<p>Mesh Header</p>
+			</td>
+			<td>
+				<p>Common mesh header</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0270</p>
+			</td>
+			<td colspan="2">
+				<p>Total Length of structure</p>
+			</td>
+		</tr>
+	</tbody></table>
+</center>
+<h3 class="western">The Skin mesh Node</h3>
+<p>The skin mesh node provides a specialized mesh where the texture
+is stretched and contorted as the model moves to provide a more
+realistic look to skin.&nbsp; It is mostly used just for things such
+as dragon wings.&nbsp;&nbsp;</p>
+<center>
+	<table border="1" cellpadding="2" cellspacing="2">
+		<tbody><tr>
+			<th>
+				<p align="CENTER">Offset</p>
+			</th>
+			<th>
+				<p align="CENTER">Type</p>
+			</th>
+			<th>
+				<p align="CENTER">Description</p>
+			</th>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0000</p>
+			</td>
+			<td>
+				<p>Mesh Header</p>
+			</td>
+			<td>
+				<p>Common mesh header</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0270</p>
+			</td>
+			<td>
+				<p>Weight Array</p>
+			</td>
+			<td>
+				<p>Used during compile time to store weight information</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x027C</p>
+			</td>
+			<td>
+				<p>Raw FLOAT [4] Pointer</p>
+			</td>
+			<td>
+				<p>Compiled weight information for each vertex</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0280</p>
+			</td>
+			<td>
+				<p>Raw UINT16 [4] Pointer</p>
+			</td>
+			<td>
+				<p>Reference index for bones</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0284</p>
+			</td>
+			<td>
+				<p>Raw UINT16 Pointer</p>
+			</td>
+			<td>
+				<p>Bone reference mapping array</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0288</p>
+			</td>
+			<td>
+				<p>UINT32</p>
+			</td>
+			<td>
+				<p>Number of entries in the mapping array</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x028C</p>
+			</td>
+			<td>
+				<p>Quaternion Array</p>
+			</td>
+			<td>
+				<p>QBone ref inv</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0298</p>
+			</td>
+			<td>
+				<p>FLOAT [3] Array</p>
+			</td>
+			<td>
+				<p>TBome ref inv</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x02A4</p>
+			</td>
+			<td>
+				<p>UINT32 Array</p>
+			</td>
+			<td>
+				<p>Bone constant indices</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x02B0</p>
+			</td>
+			<td>
+				<p>UINT16 [17]</p>
+			</td>
+			<td>
+				<p>Bone part numbers</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x02D2</p>
+			</td>
+			<td>
+				<p>UINT16</p>
+			</td>
+			<td>
+				<p>Spare</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x02D4</p>
+			</td>
+			<td colspan="2">
+				<p>Total length of structure</p>
+			</td>
+		</tr>
+	</tbody></table>
+</center>
+<p>Most all skin data is computed from the weights array.</p>
+<h3 class="western">The Animmesh node</h3>
+<p>The animmesh nodes are used for the game's GUI</p>
+<center>
+	<table border="1" cellpadding="2" cellspacing="2">
+		<tbody><tr>
+			<th>
+				<p align="CENTER">Offset</p>
+			</th>
+			<th>
+				<p align="CENTER">Type</p>
+			</th>
+			<th>
+				<p align="CENTER">Description</p>
+			</th>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0000</p>
+			</td>
+			<td>
+				<p>Mesh Header</p>
+			</td>
+			<td>
+				<p>Common mesh header</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0270</p>
+			</td>
+			<td>
+				<p>FLOAT</p>
+			</td>
+			<td>
+				<p>Sample Period</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0274</p>
+			</td>
+			<td>
+				<p>FLOAT [3] Array</p>
+			</td>
+			<td>
+				<p>Animation vertices, not stored in binary</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0280</p>
+			</td>
+			<td>
+				<p>FLOAT [3] Array</p>
+			</td>
+			<td>
+				<p>Animation texture vertices, not stored in binary</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x028C</p>
+			</td>
+			<td>
+				<p>FLOAT [3] Array</p>
+			</td>
+			<td>
+				<p>Animation vertex normals, not stored in binary</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0298</p>
+			</td>
+			<td>
+				<p>FLOAT [3] Pointer</p>
+			</td>
+			<td>
+				<p>Pointer to the stored animation vertex information</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x029C</p>
+			</td>
+			<td>
+				<p>FLOAT [2] Pointer</p>
+			</td>
+			<td>
+				<p>Pointer to the stored animation texture vertex information</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x02A0</p>
+			</td>
+			<td>
+				<p>UINT32</p>
+			</td>
+			<td>
+				<p>Number of vertex sets</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x02A4</p>
+			</td>
+			<td>
+				<p>UINT32</p>
+			</td>
+			<td>
+				<p>Number of texture vertex sets</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x02A8</p>
+			</td>
+			<td colspan="2">
+				<p>Total length of structure</p>
+			</td>
+		</tr>
+	</tbody></table>
+</center>
+<p>The stored arrays are much like the other stored vertex arrays.&nbsp;
+There size is the number of sets times the number of mesh vertices.&nbsp;
+There is also a difference between how this information is parsed
+from the ASCII version and stored in the binary.&nbsp; In the ASCII
+version, each vertex is listed sequentially for each vertex or
+texture vertex&nbsp; sets.&nbsp; However, in the binary version, each
+vertex is store with the different sets store sequentially.</p>
+<h3 class="western">The Danglymesh node</h3>
+<p>The danglymesh node provides a model with the look of movement by
+allowing faces to move due to momentum even after the whole model has
+stopped.&nbsp; Thus is much like how a car passenger jerks forward in
+a car when it stops suddenly.</p>
+<center>
+	<table border="1" cellpadding="2" cellspacing="2">
+		<tbody><tr>
+			<th>
+				<p align="CENTER">Offset</p>
+			</th>
+			<th>
+				<p align="CENTER">Type</p>
+			</th>
+			<th>
+				<p align="CENTER">Description</p>
+			</th>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0000</p>
+			</td>
+			<td>
+				<p>Mesh Header</p>
+			</td>
+			<td>
+				<p>Common mesh header</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0270</p>
+			</td>
+			<td>
+				<p>FLOAT Array</p>
+			</td>
+			<td>
+				<p>Vertex constraints</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x027C</p>
+			</td>
+			<td>
+				<p>FLOAT</p>
+			</td>
+			<td>
+				<p>Displacement value</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0280</p>
+			</td>
+			<td>
+				<p>FLOAT</p>
+			</td>
+			<td>
+				<p>Tightness value</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0284</p>
+			</td>
+			<td>
+				<p>FLOAT</p>
+			</td>
+			<td>
+				<p>Period value</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0288</p>
+			</td>
+			<td colspan="2">
+				<p>Total length of structure</p>
+			</td>
+		</tr>
+	</tbody></table>
+</center>
+<p>Much like the vertex information for the mesh, the constrains are
+expanded to match the vertex list stored in the model.</p>
+<h3 class="western">The AABB node</h3>
+<p>The aabb node provides the game with the ability to test for
+collisions.</p>
+<center>
+	<table border="1" cellpadding="2" cellspacing="2">
+		<tbody><tr>
+			<th>
+				<p align="CENTER">Offset</p>
+			</th>
+			<th>
+				<p align="CENTER">Type</p>
+			</th>
+			<th>
+				<p align="CENTER">Description</p>
+			</th>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0000</p>
+			</td>
+			<td>
+				<p>Mesh Header</p>
+			</td>
+			<td>
+				<p>Common mesh header</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0270</p>
+			</td>
+			<td>
+				<p>AABB Entry Pointer</p>
+			</td>
+			<td>
+				<p>AABB table root pointer</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0274</p>
+			</td>
+			<td colspan="2">
+				<p>Total length of structure</p>
+			</td>
+		</tr>
+	</tbody></table>
+</center>
+<p>The following is the layout of the AABB entry structure.</p>
+<center>
+	<table border="1" cellpadding="2" cellspacing="2">
+		<tbody><tr>
+			<th>
+				<p align="CENTER">Offset</p>
+			</th>
+			<th>
+				<p align="CENTER">Type</p>
+			</th>
+			<th>
+				<p align="CENTER">Description</p>
+			</th>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0000</p>
+			</td>
+			<td>
+				<p>FLOAT [3]</p>
+			</td>
+			<td>
+				<p>Min bounding box</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x000C</p>
+			</td>
+			<td>
+				<p>FLOAT [3]</p>
+			</td>
+			<td>
+				<p>Max bounding box</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0018</p>
+			</td>
+			<td>
+				<p>AABB Entry Pointer</p>
+			</td>
+			<td>
+				<p>Left node</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x001C</p>
+			</td>
+			<td>
+				<p>AABB Entry Pointer</p>
+			</td>
+			<td>
+				<p>Right node</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0020</p>
+			</td>
+			<td>
+				<p>INT32</p>
+			</td>
+			<td>
+				<p>Leaf face part number or -1 if not a leaf</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0020</p>
+			</td>
+			<td>
+				<p>UINT32</p>
+			</td>
+			<td>
+				<p>Most significant plane???<br>0x01 = Positive X<br>0x02 =
+				Positive Y<br>0x04 = Positive Z<br>0x08 = Negative X<br>0x10 =
+				Negative Y<br>0x20 = Negative Z</p>
+			</td>
+		</tr>
+		<tr valign="TOP">
+			<td>
+				<p>0x0024</p>
+			</td>
+			<td colspan="2">
+				<p>Total length of structure</p>
+			</td>
+		</tr>
+	</tbody></table>
+</center>
+<h3 class="western">Update - 09/29/2002</h3>
+<ol>
+	<li><p style="margin-bottom: 0in">Cleaned up the definition of the
+	AABB entry slighly. 
+	</p>
+	</li><li><p>Updated the skin node. 
+	</p>
+</li></ol>
+<h3 class="western">Update - 08/22/2002</h3>
+<ol>
+	<li><p style="margin-bottom: 0in">Corrected assorted typos and minor
+	errors 
+	</p>
+	</li><li><p style="margin-bottom: 0in">"Triangle fan" changed
+	to "Triangle strip". 
+	</p>
+	</li><li><p style="margin-bottom: 0in">Corrected the type on the offset
+	in the mesh header at 0x0210.&nbsp; The array exists in model data,
+	but the actual data that the array points to exists in the raw data.
+		</p>
+	</li><li><p style="margin-bottom: 0in">Added a missing unknown value in
+	the mesh header at 0x00E4.&nbsp; Corrected the offset of
+	texture0/bitmap. 
+	</p>
+	</li><li><p style="margin-bottom: 0in">Updated information on the part
+	numbers and the node counts. 
+	</p>
+	</li><li><p style="margin-bottom: 0in">The value at 0x0068 in the
+	geometry header is now known. 
+	</p>
+	</li><li><p>Another flag in the geometry header discovered. 
+	</p>
+</li></ol>
+<h3 class="western">Credits</h3>
+<p>I wanted to thank Zaddix and Revinor.&nbsp; Their information
+about the binary model formats provided an excellent starting point
+for my work.</p>
+<p><br><br>
+</p>
+
+</body></html>
